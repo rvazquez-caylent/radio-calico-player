@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Radio Calico — Live Stream</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --mint:    #D8F2D5;
+      --forest:  #1F4E23;
+      --teal:    #38A29D;
+      --orange:  #EFA63C;
+      --charcoal:#231F20;
+      --cream:   #F5EADA;
+      --white:   #FFFFFF;
+    }
+
+    body {
+      font-family: "Open Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 16px;
+      color: var(--charcoal);
+      background: var(--white);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Nav ── */
+    nav {
+      background: var(--teal);
+      padding: 0 24px;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    nav img.logo {
+      height: 34px;
+      width: 34px;
+      border-radius: 50%;
+    }
+
+    nav span {
+      font-family: "Montserrat", sans-serif;
+      font-weight: 700;
+      font-size: 1.25rem;
+      color: var(--white);
+      letter-spacing: 0.03em;
+    }
+
+    /* ── Main ── */
+    main {
+      flex: 1;
+      max-width: 860px;
+      width: 100%;
+      margin: 48px auto;
+      padding: 0 24px;
+    }
+
+    /* ── Player card ── */
+    .player-card {
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      gap: 32px;
+      background: var(--white);
+      border: 1px solid #e0e0e0;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.07);
+    }
+
+    /* Album art */
+    .art-col {
+      position: relative;
+      background: var(--charcoal);
+      min-height: 220px;
+    }
+
+    .art-col img#album-art {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .art-placeholder {
+      width: 100%;
+      height: 100%;
+      min-height: 220px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #1a3a1d 0%, #38A29D 100%);
+    }
+
+    .art-placeholder svg {
+      opacity: 0.35;
+    }
+
+    /* Info col */
+    .info-col {
+      padding: 28px 28px 28px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .live-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--orange);
+      color: var(--white);
+      font-family: "Montserrat", sans-serif;
+      font-weight: 700;
+      font-size: 0.7rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 3px;
+      width: fit-content;
+      margin-bottom: 6px;
+    }
+
+    .live-badge .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--white);
+      animation: pulse 1.4s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.3; }
+    }
+
+    .artist {
+      font-family: "Montserrat", sans-serif;
+      font-weight: 700;
+      font-size: 1.75rem;
+      line-height: 1.2;
+      color: var(--charcoal);
+    }
+
+    .track-title {
+      font-family: "Montserrat", sans-serif;
+      font-weight: 600;
+      font-size: 1.1rem;
+      color: var(--charcoal);
+      margin-top: 2px;
+    }
+
+    .album-name {
+      font-size: 0.9rem;
+      color: #666;
+      margin-top: 2px;
+    }
+
+    .quality-row {
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .quality-label {
+      font-size: 0.8rem;
+      color: #888;
+    }
+
+    .quality-label strong {
+      color: var(--forest);
+      font-weight: 600;
+    }
+
+    /* ── Transport controls ── */
+    .controls {
+      margin-top: auto;
+      padding-top: 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .play-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: var(--forest);
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background 0.2s;
+    }
+
+    .play-btn:hover { background: var(--teal); }
+
+    .play-btn svg { display: block; }
+
+    .skip-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--cream);
+      border: 1px solid #ddd;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background 0.2s, opacity 0.2s;
+    }
+
+    .skip-btn:hover:not(:disabled) { background: var(--mint); }
+
+    .skip-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .skip-btn svg { display: block; }
+
+    /* Volume */
+    .volume-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+    }
+
+    .volume-wrap svg { flex-shrink: 0; }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 2px;
+      background: #ddd;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--teal);
+      cursor: pointer;
+      transition: transform 0.15s;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.3); }
+    input[type="range"]::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--teal);
+      border: none;
+      cursor: pointer;
+    }
+
+    .time-display {
+      font-family: "Montserrat", sans-serif;
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: #888;
+      white-space: nowrap;
+      min-width: 36px;
+      text-align: right;
+    }
+
+    /* Loading / error state */
+    .status-msg {
+      font-size: 0.8rem;
+      color: #999;
+      margin-top: 8px;
+      min-height: 1.2em;
+    }
+
+    .status-msg.error { color: #c0392b; }
+
+    /* ── Previous tracks ── */
+    .section-heading {
+      font-family: "Montserrat", sans-serif;
+      font-weight: 600;
+      font-size: 1rem;
+      color: var(--forest);
+      margin: 40px 0 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .track-list {
+      list-style: none;
+      border-top: 1px solid #eee;
+    }
+
+    .track-list li {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid #eee;
+      font-size: 0.875rem;
+      color: #555;
+    }
+
+    .track-list li .track-num {
+      font-family: "Montserrat", sans-serif;
+      font-weight: 600;
+      font-size: 0.75rem;
+      color: #bbb;
+      width: 20px;
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .track-list li .track-info { flex: 1; }
+    .track-list li .track-info .t-artist { font-weight: 600; color: var(--charcoal); }
+    .track-list li .track-info .t-title  { color: #777; font-size: 0.82rem; }
+
+    /* ── Footer ── */
+    footer {
+      background: var(--cream);
+      border-top: 1px solid #e5ddd0;
+      padding: 24px;
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--forest);
+    }
+
+    footer a { color: var(--teal); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+
+    /* ── Responsive ── */
+    @media (max-width: 600px) {
+      .player-card {
+        grid-template-columns: 1fr;
+      }
+      .art-col { min-height: 200px; }
+      .info-col { padding: 20px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Nav -->
+  <nav>
+    <img src="RadioCalicoLogoTM.png" alt="Radio Calico logo" class="logo" />
+    <span>Radio Calico</span>
+  </nav>
+
+  <!-- Hidden audio element -->
+  <audio id="radio-audio" preload="none"></audio>
+
+  <main>
+
+    <!-- Player card -->
+    <div class="player-card">
+
+      <div class="art-col" id="art-col">
+        <div class="art-placeholder" id="art-placeholder">
+          <!-- Musical note placeholder -->
+          <svg width="80" height="80" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 18V5l12-2v13"/>
+            <circle cx="6" cy="18" r="3"/>
+            <circle cx="18" cy="16" r="3"/>
+          </svg>
+        </div>
+        <img id="album-art" src="" alt="Album art" style="display:none; position:absolute; inset:0; width:100%; height:100%; object-fit:cover;" />
+      </div>
+
+      <div class="info-col">
+
+        <div class="live-badge"><span class="dot"></span> Live</div>
+
+        <p class="artist" id="artist">Radio Calico</p>
+        <p class="track-title" id="track-title">Live Stream</p>
+        <p class="album-name" id="album-name">&nbsp;</p>
+
+        <div class="quality-row">
+          <p class="quality-label">Stream quality: <strong>24-bit / 48 kHz lossless HLS</strong></p>
+        </div>
+
+        <div class="controls">
+          <button class="skip-btn" id="prev-btn" aria-label="Previous song" disabled>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#231F20" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="19,20 9,12 19,4"/>
+              <line x1="5" y1="4" x2="5" y2="20"/>
+            </svg>
+          </button>
+
+          <button class="play-btn" id="play-btn" aria-label="Play">
+            <!-- Play icon -->
+            <svg id="icon-play" width="20" height="20" viewBox="0 0 24 24" fill="#fff">
+              <polygon points="5,3 19,12 5,21"/>
+            </svg>
+            <!-- Pause icon (hidden) -->
+            <svg id="icon-pause" width="20" height="20" viewBox="0 0 24 24" fill="#fff" style="display:none;">
+              <rect x="6" y="4" width="4" height="16" rx="1"/>
+              <rect x="14" y="4" width="4" height="16" rx="1"/>
+            </svg>
+          </button>
+
+          <button class="skip-btn" id="next-btn" aria-label="Next song" disabled>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#231F20" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="5,4 15,12 5,20"/>
+              <line x1="19" y1="4" x2="19" y2="20"/>
+            </svg>
+          </button>
+
+          <div class="volume-wrap">
+            <!-- Volume icon -->
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#888" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11,5 6,9 2,9 2,15 6,15 11,19"/>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+            </svg>
+            <input type="range" id="volume" min="0" max="1" step="0.01" value="0.8" aria-label="Volume" />
+          </div>
+
+          <span class="time-display" id="time-display">LIVE</span>
+        </div>
+
+        <p class="status-msg" id="status-msg">Ready to play</p>
+
+      </div>
+    </div>
+
+    <!-- Recent tracks -->
+    <h2 class="section-heading">Previous Tracks</h2>
+    <ul class="track-list" id="track-list">
+      <li><span class="track-num">—</span><span class="track-info"><span class="t-title">Tune in to see what's been playing</span></span></li>
+    </ul>
+
+  </main>
+
+  <footer>
+    &copy; <span id="yr"></span> Radio Calico &mdash; Ad-free &middot; Data-free &middot; Subscription-free &middot;
+    <a href="https://d3d4yli4hf5bmh.cloudfront.net/hls/live.m3u8">Direct stream URL</a>
+  </footer>
+
+  <script>
+    document.getElementById("yr").textContent = new Date().getFullYear();
+
+    const STREAM_URL = "https://d3d4yli4hf5bmh.cloudfront.net/hls/live.m3u8";
+    const audio      = document.getElementById("radio-audio");
+    const playBtn    = document.getElementById("play-btn");
+    const iconPlay   = document.getElementById("icon-play");
+    const iconPause  = document.getElementById("icon-pause");
+    const volumeEl   = document.getElementById("volume");
+    const statusEl   = document.getElementById("status-msg");
+    const artistEl   = document.getElementById("artist");
+    const titleEl    = document.getElementById("track-title");
+    const albumEl    = document.getElementById("album-name");
+    const artImg     = document.getElementById("album-art");
+    const artPlaceholder = document.getElementById("art-placeholder");
+    const trackList  = document.getElementById("track-list");
+    const prevBtn    = document.getElementById("prev-btn");
+    const nextBtn    = document.getElementById("next-btn");
+
+    let hls = null;
+    let playing = false;
+    let history = [];
+    let historyIndex = 0; // 0 = current/live track
+
+    function setStatus(msg, isError = false) {
+      statusEl.textContent = msg;
+      statusEl.className = "status-msg" + (isError ? " error" : "");
+    }
+
+    function setPlaying(state) {
+      playing = state;
+      iconPlay.style.display  = state ? "none" : "block";
+      iconPause.style.display = state ? "block" : "none";
+    }
+
+    function updateNowPlaying(data) {
+      const artist = data.artist || data.StreamTitle?.split(" - ")[0] || "";
+      const title  = data.title  || data.StreamTitle?.split(" - ").slice(1).join(" - ") || data.StreamTitle || "";
+      const album  = data.album  || data.album_title || "";
+
+      if (artist || title) {
+        // push to history only when a new track arrives (and we're watching live)
+        const entry = { artist, title, album };
+        if (!history.length || history[0].artist !== artist || history[0].title !== title) {
+          history.unshift(entry);
+          if (history.length > 10) history.pop();
+          // if browsing history, don't jump display back to live
+          if (historyIndex === 0) showTrack(0);
+          renderHistory();
+          updateSkipButtons();
+        }
+      }
+
+      if (data.art_url || data.image_url) {
+        artImg.dataset.liveArt = data.art_url || data.image_url;
+        if (historyIndex === 0) setArt(artImg.dataset.liveArt);
+      }
+    }
+
+    function showTrack(index) {
+      historyIndex = index;
+      const t = history[index];
+      if (!t) return;
+      artistEl.textContent = t.artist || "Radio Calico";
+      titleEl.textContent  = t.title  || "Live Stream";
+      albumEl.textContent  = t.album  || "";
+    }
+
+    function setArt(url) {
+      if (url) {
+        artImg.src = url;
+        artImg.style.display = "block";
+        artPlaceholder.style.display = "none";
+      } else {
+        artImg.style.display = "none";
+        artPlaceholder.style.display = "flex";
+      }
+    }
+
+    function updateSkipButtons() {
+      prevBtn.disabled = history.length <= 1 || historyIndex >= history.length - 1;
+      nextBtn.disabled = historyIndex === 0;
+    }
+
+    function renderHistory() {
+      if (!history.length) return;
+      trackList.innerHTML = history.map((t, i) => `
+        <li>
+          <span class="track-num">${i + 1}</span>
+          <span class="track-info">
+            <span class="t-artist">${escHtml(t.artist || "Unknown")}</span>
+            <span class="t-title"> — ${escHtml(t.title || "")}</span>
+          </span>
+        </li>`).join("");
+    }
+
+    function escHtml(str) {
+      return str.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+    }
+
+    function initHls() {
+      if (Hls.isSupported()) {
+        hls = new Hls({
+          liveSyncDurationCount: 3,
+          liveMaxLatencyDurationCount: 10,
+          enableWorker: true,
+        });
+        hls.loadSource(STREAM_URL);
+        hls.attachMedia(audio);
+
+        hls.on(Hls.Events.MANIFEST_PARSED, () => {
+          setStatus("Stream loaded — buffering…");
+          audio.play().catch(() => setStatus("Click play to start", false));
+        });
+
+        hls.on(Hls.Events.ERROR, (_, data) => {
+          if (data.fatal) {
+            setStatus("Stream error — retrying…", true);
+            hls.destroy();
+            setTimeout(initHls, 3000);
+          }
+        });
+
+        // Pull ID3/metadata from HLS fragments when available
+        hls.on(Hls.Events.FRAG_CHANGED, (_, data) => {
+          const tags = data?.frag?.tagList;
+          if (tags) {
+            const titleTag = tags.find(t => t[0] === "INF" || t[0] === "TITLE");
+            if (titleTag) setStatus(titleTag[1] || "");
+          }
+        });
+
+      } else if (audio.canPlayType("application/vnd.apple.mpegurl")) {
+        // Safari native HLS
+        audio.src = STREAM_URL;
+        setStatus("Stream ready");
+      } else {
+        setStatus("HLS not supported in this browser.", true);
+      }
+    }
+
+    // Play / pause
+    playBtn.addEventListener("click", async () => {
+      if (!hls && !audio.src) initHls();
+
+      if (playing) {
+        audio.pause();
+        setPlaying(false);
+        setStatus("Paused");
+      } else {
+        try {
+          await audio.play();
+          setPlaying(true);
+          setStatus("Playing live");
+        } catch {
+          setStatus("Playback blocked — try again", true);
+        }
+      }
+    });
+
+    // Volume
+    audio.volume = parseFloat(volumeEl.value);
+    volumeEl.addEventListener("input", () => { audio.volume = parseFloat(volumeEl.value); });
+
+    // Audio events
+    audio.addEventListener("playing", () => { setPlaying(true); setStatus("Playing live"); });
+    audio.addEventListener("pause",   () => { setPlaying(false); });
+    audio.addEventListener("waiting", () => { setStatus("Buffering…"); });
+    audio.addEventListener("error",   () => { setStatus("Playback error", true); });
+
+    // ICY / metadata via audio element (for some browsers)
+    audio.addEventListener("metadata", (e) => {
+      if (e.data) updateNowPlaying({ StreamTitle: e.data });
+    });
+
+    // Previous / Next song (history navigation)
+    prevBtn.addEventListener("click", () => {
+      if (historyIndex < history.length - 1) {
+        showTrack(historyIndex + 1);
+        updateSkipButtons();
+      }
+    });
+
+    nextBtn.addEventListener("click", () => {
+      if (historyIndex > 0) {
+        showTrack(historyIndex - 1);
+        updateSkipButtons();
+        // reaching live: restore live art if available
+        if (historyIndex === 0 && artImg.dataset.liveArt) setArt(artImg.dataset.liveArt);
+      }
+    });
+  </script>
+</body>
+</html>
